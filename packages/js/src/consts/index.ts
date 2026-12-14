@@ -56,4 +56,6 @@ export enum Prompt {
    * returned in this case.
    */
   Login = 'login',
+  /** Let signed-in users continue with their current account or sign in with another one. */
+  SelectAccount = 'select_account',
 }

@@ -52,6 +52,21 @@ describe('generateSignInUri', () => {
     );
   });
 
+  test.each([
+    { prompt: Prompt.SelectAccount, expected: 'select_account' },
+    { prompt: [Prompt.SelectAccount, Prompt.Consent], expected: 'select_account consent' },
+  ])('sends a single prompt parameter for $expected', ({ prompt, expected }) => {
+    const signInUri = generateSignInUri({
+      authorizationEndpoint,
+      clientId,
+      redirectUri,
+      codeChallenge,
+      state,
+      prompt,
+    });
+    expect(new URL(signInUri).searchParams.getAll('prompt')).toEqual([expected]);
+  });
+
   test('with interactionMode', () => {
     const signInUri = generateSignInUri({
       authorizationEndpoint,
