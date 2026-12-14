@@ -1,5 +1,11 @@
 # Change Log
 
+## 2.1.39
+
+### Patch Changes
+
+- @logto/react@4.1.4
+
 ## 2.1.38
 
 ### Patch Changes

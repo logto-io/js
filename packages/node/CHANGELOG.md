@@ -1,5 +1,11 @@
 # Change Log
 
+## 4.0.3
+
+### Patch Changes
+
+- @logto/client@3.2.3
+
 ## 4.0.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # Change Log
 
+## 6.2.0
+
+### Minor Changes
+
+- f429aec: Add `Prompt.SelectAccount` for OIDC account selection. Use `prompt: [Prompt.SelectAccount, Prompt.Consent]` to keep the default consent prompt when requesting `offline_access`.
+
 ## 6.1.2
 
 ### Patch Changes

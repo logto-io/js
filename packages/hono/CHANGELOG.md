@@ -1,5 +1,11 @@
 # @logto/hono
 
+## 0.1.2
+
+### Patch Changes
+
+- @logto/node@4.0.3
+
 ## 0.1.1
 
 ### Patch Changes

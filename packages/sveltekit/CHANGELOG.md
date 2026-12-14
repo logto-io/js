@@ -1,5 +1,11 @@
 # @logto/sveltekit
 
+## 1.1.2
+
+### Patch Changes
+
+- @logto/node@4.0.3
+
 ## 1.1.1
 
 ### Patch Changes
