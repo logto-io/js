@@ -1,5 +1,11 @@
 # @logto/react-router-sample
 
+## 1.0.10
+
+### Patch Changes
+
+- @logto/react-router@2.0.3
+
 ## 1.0.9
 
 ### Patch Changes

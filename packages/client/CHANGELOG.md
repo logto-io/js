@@ -1,5 +1,12 @@
 # Change Log
 
+## 3.2.3
+
+### Patch Changes
+
+- Updated dependencies [f429aec]
+  - @logto/js@6.2.0
+
 ## 3.2.2
 
 ### Patch Changes

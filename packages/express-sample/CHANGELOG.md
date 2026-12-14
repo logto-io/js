@@ -1,5 +1,11 @@
 # Change Log
 
+## 2.0.39
+
+### Patch Changes
+
+- @logto/express@4.0.3
+
 ## 2.0.38
 
 ### Patch Changes

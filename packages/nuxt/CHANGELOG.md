@@ -1,5 +1,11 @@
 # @logto/nuxt
 
+## 2.0.4
+
+### Patch Changes
+
+- @logto/node@4.0.3
+
 ## 2.0.3
 
 ### Patch Changes

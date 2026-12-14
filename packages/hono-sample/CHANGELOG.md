@@ -1,5 +1,11 @@
 # @logto/hono-sample
 
+## 0.0.3
+
+### Patch Changes
+
+- @logto/hono@0.1.2
+
 ## 0.0.2
 
 ### Patch Changes
