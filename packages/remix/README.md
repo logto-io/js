@@ -10,7 +10,7 @@ The Logto Remix SDK written in TypeScript.
 
 ## Installation
 
-**Note:** This package requires Node.js version 20 or higher.
+**Note:** This package requires Node.js version 22 or higher.
 
 ### Using npm
 

@@ -24,9 +24,9 @@ export default {
 
 ## Installation
 
-This package supports React Router 7.15 or later and React Router 8. When using React Router 7, it
-requires Node.js 20 or later. React Router 8 requires Node.js 22.22 or later, React 19.2.7 or later,
-and Vite 7 or later in Framework Mode.
+This package requires Node.js 22 or later and supports React Router 7.15 or later and React Router
+8. React Router 8 requires Node.js 22.22 or later, React 19.2.7 or later, and Vite 7 or later in
+Framework Mode.
 
 ```bash
 pnpm add @logto/react-router
