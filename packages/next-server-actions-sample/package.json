@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@logto/next": "^4.2.6",
-    "next": "^15.5.28",
+    "next": "^15.5.31",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
