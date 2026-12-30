@@ -1,5 +1,12 @@
 # @logto/nuxt
 
+## 2.0.5
+
+### Patch Changes
+
+- Updated dependencies [c860a75]
+  - @logto/node@4.0.4
+
 ## 2.0.4
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # Change Log
 
+## 4.0.4
+
+### Patch Changes
+
+- c860a75: fix TypeScript errors when using `@logto/node` with `cookie@1` or without a cookie library
+- Updated dependencies [0e0f76a]
+  - @logto/client@3.2.4
+
 ## 4.0.3
 
 ### Patch Changes

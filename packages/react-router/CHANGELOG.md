@@ -1,5 +1,12 @@
 # @logto/react-router
 
+## 2.0.4
+
+### Patch Changes
+
+- Updated dependencies [c860a75]
+  - @logto/node@4.0.4
+
 ## 2.0.3
 
 ### Patch Changes

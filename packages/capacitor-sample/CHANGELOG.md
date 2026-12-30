@@ -1,5 +1,11 @@
 # @logto/capacitor-sample
 
+## 0.1.10
+
+### Patch Changes
+
+- @logto/capacitor@4.1.4
+
 ## 0.1.9
 
 ### Patch Changes

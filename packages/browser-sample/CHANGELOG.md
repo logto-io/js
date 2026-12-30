@@ -1,5 +1,11 @@
 # Change Log
 
+## 2.0.39
+
+### Patch Changes
+
+- @logto/browser@3.1.4
+
 ## 2.0.38
 
 ### Patch Changes

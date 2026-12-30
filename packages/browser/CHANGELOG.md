@@ -1,5 +1,12 @@
 # Change Log
 
+## 3.1.4
+
+### Patch Changes
+
+- Updated dependencies [0e0f76a]
+  - @logto/client@3.2.4
+
 ## 3.1.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @logto/angular
 
+## 2.1.4
+
+### Patch Changes
+
+- @logto/browser@3.1.4
+
 ## 2.1.3
 
 ### Patch Changes

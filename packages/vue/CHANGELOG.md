@@ -1,5 +1,11 @@
 # Change Log
 
+## 3.1.4
+
+### Patch Changes
+
+- @logto/browser@3.1.4
+
 ## 3.1.3
 
 ### Patch Changes

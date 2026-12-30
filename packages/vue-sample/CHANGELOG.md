@@ -1,5 +1,11 @@
 # Change Log
 
+## 2.1.37
+
+### Patch Changes
+
+- @logto/vue@3.1.4
+
 ## 2.1.36
 
 ### Patch Changes

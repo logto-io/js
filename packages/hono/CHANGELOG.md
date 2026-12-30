@@ -1,5 +1,12 @@
 # @logto/hono
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [c860a75]
+  - @logto/node@4.0.4
+
 ## 0.1.2
 
 ### Patch Changes

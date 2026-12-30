@@ -1,5 +1,11 @@
 # @logto/chrome-extension
 
+## 0.2.4
+
+### Patch Changes
+
+- @logto/browser@3.1.4
+
 ## 0.2.3
 
 ### Patch Changes
