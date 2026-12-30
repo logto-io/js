@@ -60,6 +60,11 @@ export type Navigate = (
 
 export type JwtVerifier = {
   verifyIdToken(idToken: string): Promise<void>;
+  /**
+   * Optional hook to prefetch signing keys (e.g. JWKS) in parallel with a token request so
+   * subsequent {@link verifyIdToken} calls do not wait on an extra network round-trip.
+   */
+  prefetchJwks?(): Promise<void>;
 };
 
 type ClientAdapterTransport = {

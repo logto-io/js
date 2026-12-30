@@ -195,7 +195,8 @@ describe('LogtoClient', () => {
             idToken: 'id_token_value',
             refreshToken: 'refresh_token_value',
           }),
-        }
+        },
+        () => ({ verifyIdToken: vi.fn() })
       );
 
       const accessTokenMap = logtoClient.getAccessTokenMap();
@@ -428,7 +429,8 @@ describe('LogtoClient', () => {
         {
           ...createAdapters(),
           storage: new MockedStorage({ idToken, refreshToken }),
-        }
+        },
+        () => ({ verifyIdToken: vi.fn() })
       );
       const userInfo = await logtoClient.fetchUserInfo();
 
