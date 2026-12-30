@@ -139,72 +139,18 @@ describe('ClientAdapterInstance', () => {
     expect(getter).toHaveBeenCalledTimes(1);
   });
 
-  it('should fall back to the current caller getter when the in-flight getter rejects', async () => {
-    const adapters = createAdapters(true);
-    const firstAdapterInstance = new ClientAdapterInstance(adapters);
-    const secondAdapterInstance = new ClientAdapterInstance(adapters);
-    const firstGetter = vi.fn(async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 50);
-      });
-      throw new Error('transient failure');
-    });
-    const secondGetter = vi.fn().mockResolvedValue({ test: 'recovered' });
-
-    const firstCall = firstAdapterInstance.getWithCache(CacheKey.OpenidConfig, firstGetter);
-    const secondCall = secondAdapterInstance.getWithCache(CacheKey.OpenidConfig, secondGetter);
-
-    await expect(firstCall).rejects.toThrow('transient failure');
-    await expect(secondCall).resolves.toEqual({ test: 'recovered' });
-    expect(secondGetter).toHaveBeenCalledTimes(1);
-    expect(await adapters.cache?.getItem(CacheKey.OpenidConfig)).toBe(
-      JSON.stringify({ test: 'recovered' })
-    );
-
-    const thirdGetter = vi.fn().mockResolvedValue({ test: 'should not run' });
-    const thirdAdapterInstance = new ClientAdapterInstance(adapters);
-
-    expect(await thirdAdapterInstance.getWithCache(CacheKey.OpenidConfig, thirdGetter)).toEqual({
-      test: 'recovered',
-    });
-    expect(thirdGetter).not.toHaveBeenCalled();
-  });
-
-  it('should deduplicate concurrent cache misses for the same cache storage', async () => {
-    const adapters = createAdapters(true);
-    const firstAdapterInstance = new ClientAdapterInstance(adapters);
-    const secondAdapterInstance = new ClientAdapterInstance(adapters);
-    const getter = vi.fn(async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 10);
-      });
-
-      return { test: 'test' };
-    });
-
-    await expect(
-      Promise.all([
-        firstAdapterInstance.getWithCache(CacheKey.OpenidConfig, getter),
-        secondAdapterInstance.getWithCache(CacheKey.OpenidConfig, getter),
-      ])
-    ).resolves.toEqual([{ test: 'test' }, { test: 'test' }]);
-    expect(getter).toHaveBeenCalledTimes(1);
-  });
-
-  it('returns one shared result when cache storage rejects a write', async () => {
+  it('keeps successful results when concurrent cache writes fail', async () => {
     const cache = new MockedStorage();
     vi.spyOn(cache, 'setItem').mockRejectedValue(new Error('Cache unavailable'));
-    const adapters = { ...createAdapters(), cache };
-    const firstAdapterInstance = new ClientAdapterInstance(adapters);
-    const secondAdapterInstance = new ClientAdapterInstance(adapters);
-    const getter = vi.fn(async () => ({ test: 'test' }));
+    const first = new ClientAdapterInstance({ ...createAdapters(), cache });
+    const second = new ClientAdapterInstance({ ...createAdapters(), cache });
 
     await expect(
       Promise.all([
-        firstAdapterInstance.getWithCache(CacheKey.OpenidConfig, getter),
-        secondAdapterInstance.getWithCache(CacheKey.OpenidConfig, getter),
+        first.getWithCache(CacheKey.OpenidConfig, async () => ({ value: 'first' })),
+        second.getWithCache(CacheKey.OpenidConfig, async () => ({ value: 'second' })),
       ])
-    ).resolves.toEqual([{ test: 'test' }, { test: 'test' }]);
-    expect(getter).toHaveBeenCalledTimes(1);
+    ).resolves.toEqual([{ value: 'first' }, { value: 'second' }]);
+    expect(cache.setItem).toHaveBeenCalledTimes(2);
   });
 });

@@ -48,6 +48,10 @@ cache by default. Pass a custom `cache` storage adapter when the cache should be
 the application. The deprecated `unstable_cache` property remains supported, and `cache` takes
 precedence when both are provided.
 
+Create a client per incoming request. Clients sharing a cache reuse completed discovery results.
+On a cache miss, each client fetches its own metadata so an interrupted request cannot block
+other clients. Concurrent calls on the same client still share one discovery request.
+
 ## How to create your own SDK from scratch?
 
 If Logto does not support your traditional web framework and you want to create your own SDK from scratch, we recommend checking out the SDK specification first. You can also refer to our [Express SDK](https://github.com/logto-io/js/tree/master/packages/express) and [Next.js SDK](https://github.com/logto-io/js/tree/master/packages/next) to learn more about the implementation details.
@@ -57,132 +61,131 @@ If Logto does not support your traditional web framework and you want to create 
 - Familiarity with your target web framework
 - Understanding of OAuth 2.0 and OpenID Connect concepts
 
-### Step 1: Setup the project
+### Step 1: Set up the project
 
-Prepare your project by installing `@logto/node` as the dependency.
+The examples use Node.js HTTP handlers and the `cookie` package. Install `@logto/node` and
+`cookie@1`. In `config.ts`, export your app's `config` (`LogtoConfig`) and a secret
+`cookieEncryptionKey`. These settings can be shared across requests.
 
-### Step 2: Implement store adapter
+### Step 2: Create storage for each request
 
-The store adapter is used to store the Logto session information. In most cases, we recommend using cookie-based storage to store the session information.
+Each `CookieStorage` instance holds one user's session. Read the cookie from the current
+request and write changes to its response.
 
 ```typescript
 // storage.ts
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CookieStorage } from '@logto/node';
+import { parse, serialize } from 'cookie';
+import { cookieEncryptionKey } from './config.js';
 
-export const storage = new CookieStorage({
-  encryptionKey: '<your-encryption-key>',
-  cookieKey: `<logto_app_xxx>`,
-  isSecure: false, // Set to true if you are using HTTPS
-  getCookie: (name) => {
-    // Example usage, get cookie from the request, depends on your framework
-    return request.cookies[name] ?? '';
-  },
-  setCookie: (name, value, options) => {
-    // Example usage, set cookie to the response, depends on your framework
-    response.setHeader('Set-Cookie', serialize(name, value, options));
-  },
-});
+export const createStorage = (request: IncomingMessage, response: ServerResponse) =>
+  new CookieStorage({
+    encryptionKey: cookieEncryptionKey,
+    isSecure: false, // Use true for HTTPS.
+    getCookie: (name) => parse(request.headers.cookie ?? '')[name],
+    setCookie: (name, value, options) => {
+      response.setHeader('Set-Cookie', serialize(name, value, options));
+    },
+  });
 ```
 
-This will wrap the session data, encrypt it with the encryption key, and store it in the cookie directly.
-
-But the cookie size is limited, so you may need to use external storage like Redis or memory cache to store the session information. Especially when you are using organization features, the session information will be quite large.
+By default, the cookie holds the encrypted session. If the session is too large for a cookie,
+you can keep the data in a server-side store such as Redis and put only the session ID in the
+cookie. For example, replace `encryptionKey: cookieEncryptionKey` with `sessionWrapper` in
+`createStorage` and use your store's `KVAdapter` implementation.
 
 ```typescript
-// storage.ts
-import { CookieStorage, createKVSessionWrapper } from '@logto/node';
+import { createKVSessionWrapper } from '@logto/node';
+import { kv } from './kv.js';
 
-export const createStorage = () => new CookieStorage({
-  cookieKey: `<logto_app_xxx>`,
-  sessionWrapper: createKVSessionWrapper({
-    get: (key) => redis.get(key),
-    set: (key, value, ttl) => redis.set(key, value, 'EX', ttl),
-  }),
-  isSecure: false, // Set to true if you are using HTTPS
-  getCookie: (name) => {
-    // Example usage, get cookie from the request, depends on your framework
-    return request.cookies[name] ?? '';
-  },
-  setCookie: (name, value, options) => {
-    // Example usage, set cookie to the response, depends on your framework
-    response.setHeader('Set-Cookie', serialize(name, value, options));
-  },
-});
+const sessionWrapper = createKVSessionWrapper(kv);
 ```
 
-### Step 3: Implement navigation adapter and create the client
+### Step 3: Create the client and handle redirects
 
-Continue to prepare the navigation adapter and create the client. You need to implement the "redirect" function to redirect the user to the Logto sign-in page.
+Call `storage.init()` to load the incoming session before using the client. Keep the client,
+storage, and redirect callback local to the request.
 
 ```typescript
 // client.ts
-import { NodeClient } from '@logto/node';
-import { config } from './config';
-import { storage } from './storage';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import NodeClient from '@logto/node';
+import { config } from './config.js';
+import { createStorage } from './storage.js';
 
-export const client = new NodeClient({
-  ...config,
-  storage,
-  navigate: (url) => {
-    // Example usage, navigate to the url, depends on your framework
-    response.redirect(url);
-  },
-});
+export const createClient = async (request: IncomingMessage, response: ServerResponse) => {
+  const storage = createStorage(request, response);
+  await storage.init();
+
+  return new NodeClient(config, {
+    storage,
+    navigate: (url) => {
+      response.writeHead(302, { Location: url });
+      response.end();
+    },
+  });
+};
 ```
 
 ### Step 4: Use the client to sign in
 
-You can now trigger the sign-in flow by calling the `signIn` method.
+Register this handler for `/sign-in` and add the callback URL to your app's redirect URIs in Logto.
+The examples assume your router handles errors from async handlers.
 
 ```typescript
-// app.ts
-import { client } from './client';
+import type { RequestListener } from 'node:http';
+import { createClient } from './client.js';
 
-await client.signIn({
-  redirectUri: 'http://localhost:3000/callback',
-});
+export const signIn: RequestListener = async (request, response) => {
+  const client = await createClient(request, response);
+  await client.signIn({ redirectUri: 'http://localhost:3000/callback' });
+};
 ```
 
 ### Step 5: Handle the sign-in callback
 
-You need to handle the sign-in callback by calling the `signInCallback` method.
+The browser returns to `/callback` in a new request. Create a fresh client to load the sign-in
+session from the cookie and pass the full callback URL to `handleSignInCallback`.
 
 ```typescript
-// app.ts
-import { client } from './client';
+import type { RequestListener } from 'node:http';
+import { createClient } from './client.js';
 
-// You'll need to pass the full url to the callback handler,
-// it depends on your framework to get the url.
-await client.handleSignInCallback(`${request.url}`);
-
-// After handling the callback, the user is signed in,
-// information stored in the storage adapter we created earlier,
-// you can now redirect the user to the home page.
-response.redirect('/');
+export const callback: RequestListener = async (request, response) => {
+  const client = await createClient(request, response);
+  const url = new URL(request.url ?? '/', 'http://localhost:3000');
+  await client.handleSignInCallback(url.href);
+  response.writeHead(302, { Location: '/' });
+  response.end();
+};
 ```
 
 ### Step 6: Implement sign out and other methods
 
-You can now implement the sign out and other methods by referring to our example implementation in other frameworks.
+Create a client in the sign-out handler as in Step 4, then call `await client.signOut()`.
+The client clears the session and uses the same navigation adapter to redirect the user.
 
 ### Step 7: Retrieve user information and protect resources
 
-You can call the `getContext` method to retrieve the user information and protect your resources based on the context.
+Use `getContext()` to check the session before serving a protected route.
 
 ```typescript
-// app.ts
-import { client } from './client';
+import type { RequestListener } from 'node:http';
+import { createClient } from './client.js';
 
-const { isAuthenticated, claims } = await client.getContext();
+export const profile: RequestListener = async (request, response) => {
+  const client = await createClient(request, response);
+  const { isAuthenticated, claims } = await client.getContext();
 
-if (!isAuthenticated) {
-  // The user is not signed in, redirect to the sign-in page.
-  // protect the resource from being accessed by unauthenticated users.
-  response.redirect('/sign-in');
-}
+  if (!isAuthenticated) {
+    response.writeHead(302, { Location: '/sign-in' });
+    response.end();
+    return;
+  }
 
-// The user is signed in, you can now do something with the user information.
-console.log(claims);
+  response.end(claims?.sub);
+};
 ```
 
 ### Awesome unofficial SDKs

@@ -13,22 +13,6 @@ import {
   type InferStorageKey,
 } from './types.js';
 
-// Track in-flight cache writes per cache storage instance. A WeakMap keeps this helper from
-// extending the lifetime of adapter-provided cache stores.
-const runningCacheGetters = new WeakMap<Storage<CacheKey>, Map<CacheKey, Promise<unknown>>>();
-
-const getRunningCacheGetterMap = (cache: Storage<CacheKey>) => {
-  const runningGetterMap = runningCacheGetters.get(cache);
-
-  if (runningGetterMap) {
-    return runningGetterMap;
-  }
-
-  const newRunningGetterMap = new Map<CacheKey, Promise<unknown>>();
-  runningCacheGetters.set(cache, newRunningGetterMap);
-  return newRunningGetterMap;
-};
-
 export class ClientAdapterInstance {
   /*
    * Its properties are assigned by `Object.assign()` in the constructor.
@@ -107,39 +91,13 @@ export class ClientAdapterInstance {
       return getter();
     }
 
-    const runningGetterMap = getRunningCacheGetterMap(cache);
-    const runningGetter = runningGetterMap.get(key);
+    // Share only completed values. In request-scoped runtimes, another client's fetch may
+    // never settle once its request ends.
+    const result = await getter();
 
-    if (runningGetter) {
-      // Another client sharing the same cache storage is already populating this key. Wait for it
-      // instead of issuing a duplicate discovery request.
-      try {
-        // Cache keys identify one value shape, so all callers waiting on this key expect the same
-        // result type.
-        // eslint-disable-next-line no-restricted-syntax
-        return (await runningGetter) as T;
-      } catch {
-        // The in-flight getter rejected before producing a value. Retry through the normal path.
-      }
-      return this.getWithCache(key, getter);
-    }
-
-    const newRunningGetter = (async () => {
-      const result = await getter();
-      // Cache storage is an optimization. A storage failure must not discard a successful result.
-      await trySafe(async () => cache.setItem(key, JSON.stringify(result)));
-      return result;
-    })();
-    const trackedRunningGetter = (async () => {
-      try {
-        return await newRunningGetter;
-      } finally {
-        runningGetterMap.delete(key);
-      }
-    })();
-    runningGetterMap.set(key, trackedRunningGetter);
-
-    return trackedRunningGetter;
+    // A failed cache write must not discard a successful discovery response.
+    await trySafe(async () => cache.setItem(key, JSON.stringify(result)));
+    return result;
   }
 }
 
