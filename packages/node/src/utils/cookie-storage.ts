@@ -1,5 +1,4 @@
 import { type PersistKey, type Storage } from '@logto/client';
-import { type CookieSerializeOptions } from 'cookie';
 
 import { PromiseQueue } from './promise-queue.js';
 import { wrapSession, unwrapSession, type SessionData } from './session.js';
@@ -7,15 +6,26 @@ import { wrapSession, unwrapSession, type SessionData } from './session.js';
 // eslint-disable-next-line @typescript-eslint/ban-types
 type Nullable<T> = T | null;
 
+type CookieOptions = {
+  path: string;
+  httpOnly?: boolean;
+  sameSite?: boolean | 'lax' | 'strict' | 'none';
+  secure?: boolean;
+  maxAge?: number;
+
+  // Keep the other optional fields available to existing setCookie callbacks.
+  domain?: string;
+  encode?: (value: string) => string;
+  expires?: Date;
+  partitioned?: boolean;
+  priority?: 'low' | 'medium' | 'high';
+};
+
 export type CookieConfigBase = {
   cookieKey?: string;
   isSecure?: boolean;
   getCookie: (name: string) => Promise<string | undefined> | string | undefined;
-  setCookie: (
-    name: string,
-    value: string,
-    options: CookieSerializeOptions & { path: string }
-  ) => Promise<void> | void;
+  setCookie: (name: string, value: string, options: CookieOptions) => Promise<void> | void;
 };
 
 export type SessionWrapper = {
@@ -49,7 +59,7 @@ export class CookieStorage implements Storage<PersistKey> {
       sameSite: 'lax',
       secure: this.config.isSecure ?? false,
       maxAge: 14 * 24 * 3600, // 14 days
-    } satisfies Readonly<CookieSerializeOptions & { path: string }>);
+    } satisfies Readonly<CookieOptions>);
   }
 
   protected get cookieKey() {
