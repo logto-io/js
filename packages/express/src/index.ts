@@ -144,6 +144,7 @@ export const withLogto =
         resource: config.resource,
         fetchUserInfo: config.fetchUserInfo,
         getOrganizationToken: config.getOrganizationToken,
+        organizationId: config.organizationId,
       });
       // eslint-disable-next-line @silverhand/fp/no-mutating-methods
       Object.defineProperty(request, 'user', { enumerable: true, get: () => user });
