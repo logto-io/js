@@ -84,7 +84,7 @@ export default class LogtoClient extends BaseClient {
   handleSignInCallback =
     (redirectTo = this.config.baseUrl) =>
     async (request: NextRequest) => {
-      const { nodeClient, headers } = await this.createNodeClientFromEdgeRequest(request);
+      const { nodeClient, headers, getNavigateUrl } = await this.createRequestScopedClient(request);
 
       if (request.url) {
         // When app is running behind reverse proxy which is common for edge runtime,
@@ -101,7 +101,8 @@ export default class LogtoClient extends BaseClient {
         status: 307,
         headers,
       });
-      response.headers.append('Location', redirectTo);
+      // Prefer the navigation URL (from postRedirectUri) over the default redirect target
+      response.headers.append('Location', getNavigateUrl() ?? redirectTo);
       return response;
     };
 

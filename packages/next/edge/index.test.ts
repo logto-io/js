@@ -5,6 +5,7 @@ import type { LogtoNextConfig } from '../src/types.js';
 import LogtoClient from './index.js';
 
 const signOut = vi.fn();
+const handleSignInCallback = vi.fn();
 const destroy = vi.fn();
 const clearAccessToken = vi.fn();
 const clearAllTokens = vi.fn();
@@ -37,6 +38,9 @@ type Adapter = {
 vi.mock('@logto/node/edge', () => ({
   default: vi.fn(function (_: unknown, { navigate, storage }: Adapter) {
     return {
+      handleSignInCallback: async (url: string) => {
+        await handleSignInCallback(url, navigate);
+      },
       signOut: async () => {
         await signOut();
         navigate('https://logto.example.com/oidc/session/end');
@@ -96,6 +100,45 @@ describe('Next (edge): sign-out', () => {
     expect(destroy).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith('Logto sign-out failed.', signOutError);
     consoleError.mockRestore();
+  });
+});
+
+describe('Next (edge): sign-in callback', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('redirects to the configured redirect target by default', async () => {
+    const client = new LogtoClient(config);
+    const response = await client.handleSignInCallback()(
+      new Request('https://app.example.com/api/logto/sign-in-callback?code=abc') as NextRequest
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('Location')).toBe('https://app.example.com');
+  });
+
+  it('redirects to the custom redirect target when no postRedirectUri is navigated to', async () => {
+    const client = new LogtoClient(config);
+    const response = await client.handleSignInCallback('https://app.example.com/home')(
+      new Request('https://app.example.com/api/logto/sign-in-callback?code=abc') as NextRequest
+    );
+
+    expect(response.headers.get('Location')).toBe('https://app.example.com/home');
+  });
+
+  it('redirects to the postRedirectUri when the node client navigates during the callback', async () => {
+    const postRedirectUri = 'https://app.example.com/dashboard';
+    handleSignInCallback.mockImplementationOnce((_url: string, navigate: (url: string) => void) => {
+      navigate(postRedirectUri);
+    });
+    const client = new LogtoClient(config);
+    const response = await client.handleSignInCallback('https://app.example.com/home')(
+      new Request('https://app.example.com/api/logto/sign-in-callback?code=abc') as NextRequest
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('Location')).toBe(postRedirectUri);
   });
 });
 
