@@ -208,6 +208,29 @@ describe('Express', () => {
       });
       expect(getContext).toHaveBeenCalled();
     });
+
+    it('should pass the context parameters to the Logto client', async () => {
+      await testMiddleware({
+        middleware: withLogto({
+          ...configs,
+          getAccessToken: true,
+          resource: 'https://api.example.com',
+          fetchUserInfo: true,
+          getOrganizationToken: true,
+          organizationId: 'organization_id',
+        }),
+        test: async ({ next }) => {
+          expect(next).toHaveBeenCalledWith();
+        },
+      });
+      expect(getContext).toHaveBeenCalledWith({
+        getAccessToken: true,
+        resource: 'https://api.example.com',
+        fetchUserInfo: true,
+        getOrganizationToken: true,
+        organizationId: 'organization_id',
+      });
+    });
   });
 });
 /* eslint-enable max-nested-callbacks */
