@@ -106,17 +106,23 @@ export default class LogtoClient extends BaseClient {
     };
 
   handleUser = (configs?: GetContextParameters) => async (request: NextRequest) => {
-    const context = await this.getLogtoContext(request, configs);
-    return new Response(JSON.stringify(context), {
-      status: 200,
-      headers: {
-        'content-type': 'application/json',
-      },
-    });
+    const headers = new Headers({ 'content-type': 'application/json' });
+    const context = await this.getLogtoContext(request, configs, headers);
+    return new Response(JSON.stringify(context), { status: 200, headers });
   };
 
-  getLogtoContext = async (request: NextRequest, config: GetContextParameters = {}) => {
-    const { nodeClient } = await this.createNodeClientFromEdgeRequest(request);
+  /**
+   * Get the Logto context for the current edge request.
+   *
+   * Getting the context may refresh the tokens. Pass `responseHeaders` to persist the updated
+   * session cookie to the response headers.
+   */
+  getLogtoContext = async (
+    request: NextRequest,
+    config: GetContextParameters = {},
+    responseHeaders?: Headers
+  ) => {
+    const { nodeClient } = await this.createRequestScopedClient(request, responseHeaders);
     const context = await nodeClient.getContext(config);
 
     return context;
