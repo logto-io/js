@@ -8,6 +8,7 @@ const signOut = vi.fn();
 const destroy = vi.fn();
 const clearAccessToken = vi.fn();
 const clearAllTokens = vi.fn();
+const getContext = vi.fn();
 
 vi.mock('@logto/node', () => ({
   CookieStorage: vi.fn(function (config: {
@@ -20,6 +21,11 @@ vi.mock('@logto/node', () => ({
         destroy();
         config.setCookie(config.cookieKey, 'encrypted-empty-session', { maxAge: 14 * 24 * 3600 });
       },
+      setItem: async () => {
+        config.setCookie(config.cookieKey, 'encrypted-refreshed-session', {
+          maxAge: 14 * 24 * 3600,
+        });
+      },
       removeItem: async () => {
         config.setCookie(config.cookieKey, 'encrypted-updated-session', {
           maxAge: 14 * 24 * 3600,
@@ -31,7 +37,10 @@ vi.mock('@logto/node', () => ({
 
 type Adapter = {
   navigate: (url: string) => void;
-  storage: { removeItem: (key: string) => Promise<void> };
+  storage: {
+    setItem: (key: string, value: string) => Promise<void>;
+    removeItem: (key: string) => Promise<void>;
+  };
 };
 
 vi.mock('@logto/node/edge', () => ({
@@ -49,6 +58,7 @@ vi.mock('@logto/node/edge', () => ({
         clearAllTokens();
         await storage.removeItem('accessToken');
       },
+      getContext: async (config: unknown) => getContext(config, storage),
     };
   }),
 }));
@@ -120,5 +130,73 @@ describe('Next (edge): token clearing', () => {
 
     expect(clearAllTokens).toHaveBeenCalledOnce();
     expect(headers.get('Set-Cookie')).toContain('logto_app-id=encrypted-updated-session');
+  });
+});
+
+describe('Next (edge): user context', () => {
+  const context = { isAuthenticated: true, accessToken: 'refreshed-access-token' };
+
+  // `getContext()` saves the refreshed tokens to the storage when the access token has expired
+  const mockTokenRefresh = () => {
+    getContext.mockImplementationOnce(async (_config: unknown, storage: Adapter['storage']) => {
+      await storage.setItem('refreshToken', 'rotated-refresh-token');
+      return context;
+    });
+  };
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('returns the updated session cookie when handleUser refreshes the tokens', async () => {
+    mockTokenRefresh();
+    const client = new LogtoClient(config);
+    const response = await client.handleUser({ getAccessToken: true })(
+      new Request('https://app.example.com/api/logto/user') as NextRequest
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/json');
+    expect(response.headers.get('Set-Cookie')).toContain(
+      'logto_app-id=encrypted-refreshed-session'
+    );
+    await expect(response.json()).resolves.toEqual(context);
+    expect(getContext).toHaveBeenCalledWith({ getAccessToken: true }, expect.anything());
+  });
+
+  it('does not set a cookie when handleUser leaves the session unchanged', async () => {
+    getContext.mockResolvedValueOnce({ isAuthenticated: false });
+    const client = new LogtoClient(config);
+    const response = await client.handleUser()(
+      new Request('https://app.example.com/api/logto/user') as NextRequest
+    );
+
+    expect(response.headers.get('content-type')).toBe('application/json');
+    expect(response.headers.has('Set-Cookie')).toBe(false);
+    await expect(response.json()).resolves.toEqual({ isAuthenticated: false });
+    expect(getContext).toHaveBeenCalledWith({}, expect.anything());
+  });
+
+  it('persists the updated session cookie to the headers passed to getLogtoContext', async () => {
+    mockTokenRefresh();
+    const client = new LogtoClient(config);
+    const headers = new Headers();
+    const result = await client.getLogtoContext(
+      new Request('https://app.example.com/api/user') as NextRequest,
+      { getAccessToken: true },
+      headers
+    );
+
+    expect(result).toEqual(context);
+    expect(headers.get('Set-Cookie')).toContain('logto_app-id=encrypted-refreshed-session');
+  });
+
+  it('keeps returning the context when getLogtoContext receives no response headers', async () => {
+    mockTokenRefresh();
+    const client = new LogtoClient(config);
+
+    await expect(
+      client.getLogtoContext(new Request('https://app.example.com/api/user') as NextRequest)
+    ).resolves.toEqual(context);
   });
 });
