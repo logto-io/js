@@ -449,6 +449,15 @@ export class StandardLogtoClient {
     return this.adapter.setStorageItem(PersistKey.RefreshToken, value);
   }
 
+  private async prefetchJwks() {
+    try {
+      await this.jwtVerifier.prefetchJwks?.();
+    } catch {
+      // Speculative prefetch failure is intentionally ignored; verifyIdToken() will retry and
+      // surface any persistent JWKS error to the caller.
+    }
+  }
+
   private async getAccessTokenByRefreshToken(
     resource: Optional<string>,
     organizationId: Optional<string>
@@ -462,6 +471,9 @@ export class StandardLogtoClient {
     const accessTokenKey = buildAccessTokenKey(resource, organizationId);
     const { appId: clientId } = this.logtoConfig;
     const { tokenEndpoint } = await this.getOidcConfig();
+    if (!resource && !organizationId) {
+      void this.prefetchJwks();
+    }
     const requestedAt = Math.round(Date.now() / 1000);
     const { accessToken, refreshToken, idToken, scope, expiresIn } = await fetchTokenByRefreshToken(
       {
@@ -609,6 +621,7 @@ export class StandardLogtoClient {
     const accessTokenKey = buildAccessTokenKey();
     const { appId: clientId } = this.logtoConfig;
     const { tokenEndpoint } = await this.getOidcConfig();
+    void this.prefetchJwks();
     const requestedAt = Math.round(Date.now() / 1000);
     const { idToken, refreshToken, accessToken, scope, expiresIn } =
       await fetchTokenByAuthorizationCode(
